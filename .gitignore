@@ -1,0 +1,7 @@
+.venv/
+data/
+results/*
+!results/RESULTS.md
+viewer/dist/assets/
+__pycache__/
+.pytest_cache/
