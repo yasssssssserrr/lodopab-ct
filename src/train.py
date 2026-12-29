@@ -22,7 +22,7 @@ import numpy as np
 import torch
 
 import physics
-from data import DRUNET, ROOT, Images
+from data import DRUNET, ROOT, Images, atomic_write
 from metrics import NAMES, metrics, score
 from model import Unrolled
 
@@ -34,11 +34,12 @@ FREE = {"resume", "minutes", "eval_every", "save_every", "bench", "save_memory"}
 
 
 def atomic_save(obj, path):
-    with open(path + ".tmp", "wb") as f:
-        torch.save(obj, f)
-        f.flush()
-        os.fsync(f.fileno())  # a power loss must not leave an empty file under the final name
-    os.replace(path + ".tmp", path)
+    atomic_write(path, lambda f: torch.save(obj, f))
+
+
+def need_complete(images, partial):
+    if not images.complete and not partial:
+        sys.exit(f"{images.split} is not complete ({len(images)} images on disk): run src/data.py fetch {images.split}, or pass --partial")
 
 
 def lr_at(step, a):
@@ -51,8 +52,10 @@ def lr_at(step, a):
 class Batches:
     """Batch number `step`, a function of the seed and the step only. Every epoch visits all images once."""
 
-    def __init__(self, splits, batch, seed):
+    def __init__(self, splits, batch, seed, partial=False):
         self.sets = [Images("gt_" + s) for s in splits]
+        for s in self.sets:
+            need_complete(s, partial)
         self.items = [(k, i) for k, s in enumerate(self.sets) for i in s.index]
         if len(self.items) < batch:
             sys.exit(f"no training images in data/ for {splits}: run src/data.py fetch gt_{splits[0]}")
@@ -75,8 +78,10 @@ def to_gpu(x):
 class Validation:
     """Evenly spaced validation images, with the organizers' measurement where it is on disk."""
 
-    def __init__(self, count):
+    def __init__(self, count, partial=False):
         gt, obs = Images("gt_validation"), Images("obs_validation")
+        need_complete(gt, partial)
+        need_complete(obs, partial)
         if not len(gt):
             sys.exit("no validation images: run src/data.py fetch gt_validation")
         self.index = [gt.index[int(i)] for i in np.linspace(0, len(gt) - 1, min(count, len(gt)))]
@@ -121,6 +126,7 @@ def parse(argv=None):
     ap.add_argument("--save-every", type=int, default=1000)
     ap.add_argument("--minutes", type=float, default=0, help="stop and save after this time (0: no limit)")
     ap.add_argument("--save-memory", action="store_true", help="recompute the passes in the backward step")
+    ap.add_argument("--partial", action="store_true", help="accept splits that are not completely on disk")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--bench", type=int, default=0, help="only time this many steps; writes nothing")
     return ap.parse_args(argv)
@@ -141,40 +147,42 @@ def main(argv=None):
     a = parse(argv)
     os.makedirs(RESULTS, exist_ok=True)
     best_path, state_path, csv_path = (os.path.join(RESULTS, a.name + s) for s in (".pt", "_state.pt", ".csv"))
-    settings = {k: v for k, v in vars(a).items() if k not in FREE}
     if not a.resume and not a.bench and any(map(os.path.exists, (best_path, state_path, csv_path))):
         sys.exit(f"results/{a.name}* exists: choose another name, or --resume")
 
     torch.manual_seed(a.seed)
     torch.backends.cudnn.benchmark = not torch.backends.cudnn.deterministic
     dtype = torch.bfloat16
-    batches = Batches(a.splits, a.batch, a.seed)
+    batches = Batches(a.splits, a.batch, a.seed, a.partial)
+    validate = None if a.bench else Validation(a.val_images, a.partial)
+    options = {k: v for k, v in vars(a).items() if k not in FREE}
+    # more files on disk would change the order of the images and what the best score means
+    settings = {**options, "train_images": len(batches.items), "val_images_used": validate and [[i, o is not None] for i, o in zip(validate.index, validate.obs)]}
     net = build(a)
     ema = {k: v.detach().clone() for k, v in net.state_dict().items()}
     opt = torch.optim.AdamW(net.parameters(), a.lr, weight_decay=1e-5)
-    start, best, spent = 0, -math.inf, 0.0
+    start, evaluated, best, spent = 0, -1, -math.inf, 0.0
     if a.resume and os.path.exists(state_path):
         st = torch.load(state_path, map_location="cpu", weights_only=True)
-        changed = {k: (st["settings"].get(k), v) for k, v in settings.items() if st["settings"].get(k) != v}
+        changed = [k for k, v in settings.items() if st["settings"].get(k) != v]
         if changed:
-            sys.exit(f"cannot resume, settings changed (saved, now): {changed}")
+            sys.exit(f"cannot resume, settings changed: {', '.join(changed)}")
         net.load_state_dict(st["net"])
         opt.load_state_dict(st["opt"])
         ema = {k: v.cuda().to(memory_format=torch.channels_last) if v.dim() == 4 else v.cuda() for k, v in st["ema"].items()}
-        start, best, spent = st["step"], st["best"], st["spent"]
+        start, evaluated, best, spent = st["step"], st["evaluated"], st["best"], st["spent"]
         del st
     elif a.resume:
         sys.exit(f"nothing to resume: {state_path} is missing")
 
     end = start + a.bench if a.bench else a.steps
-    validate = None if a.bench else Validation(a.val_images)
     average = None if a.bench else Unrolled(a.passes).cuda()
-    print(f"{a.name}: {sum(p.numel() for p in net.parameters()):,} weights, {len(batches.items)} images, steps {start} -> {end}, {json.dumps(settings)}", flush=True)
+    print(f"{a.name}: {sum(p.numel() for p in net.parameters()):,} weights, {len(batches.items)} images, steps {start} -> {end}, {json.dumps(options)}", flush=True)
     if os.name == "nt" and not a.bench:
         ctypes.windll.kernel32.SetThreadExecutionState(KEEP_AWAKE)
 
     def save(step):
-        atomic_save({"settings": settings, "step": step, "best": best, "spent": spent + time.time() - t0,
+        atomic_save({"settings": settings, "step": step, "evaluated": evaluated, "best": best, "spent": spent + time.time() - t0,
                      "net": net.state_dict(), "opt": opt.state_dict(), "ema": ema}, state_path)
 
     def evaluate(step):
@@ -182,22 +190,34 @@ def main(argv=None):
         m = validate(average, dtype)
         value = score(m, a.ssim_w).mean().item()
         row = {"step": step, "hours": round((spent + time.time() - t0) / 3600, 3), **{k: round(v.mean().item(), 5) for k, v in m.items()}, "score": round(value, 5)}
-        new = not os.path.exists(csv_path)
-        with open(csv_path, "a", newline="") as f:
-            w = csv.DictWriter(f, row)
-            if new:
-                w.writeheader()
-            w.writerow(row)
         print("validation", row, flush=True)
+        new = not os.path.exists(csv_path)
+        try:
+            with open(csv_path, "a", newline="") as f:
+                w = csv.DictWriter(f, row)
+                if new:
+                    w.writeheader()
+                w.writerow(row)
+        except OSError as e:  # open in Excel: not worth a training run, and the line above is in the log
+            print(f"could not write {csv_path}: {e}", flush=True)
         if value > best:
             atomic_save({k: v.cpu() for k, v in ema.items()}, best_path)
-        return max(best, value)
+        return step, max(best, value)
+
+    def save_and_evaluate(step):
+        nonlocal evaluated, best
+        save(step)  # a crash during the evaluation loses neither this step nor the evaluation: --resume makes up for it
+        evaluated, best = evaluate(step)
+        save(step)
+
+    def evaluation_due(step):
+        return step % a.eval_every == 0 or step == a.steps
 
     t0 = t_log = time.time()
     seen, skipped = [], 0
     torch.cuda.reset_peak_memory_stats()
-    if not start and not a.bench:
-        best = evaluate(0)
+    if not a.bench and evaluated != start and evaluation_due(start):
+        save_and_evaluate(start)
     with ThreadPoolExecutor(1) as pool:
         ahead = deque(pool.submit(batches, s) for s in range(start + 1, min(end, start + PREFETCH) + 1))
         for step in range(start + 1, end + 1):
@@ -231,10 +251,9 @@ def main(argv=None):
             if a.bench:
                 continue
             stop = a.minutes and time.time() - t0 > a.minutes * 60
-            if step % a.eval_every == 0 or step == end:
-                save(step)  # a crash during the evaluation must not lose this step
-                best = evaluate(step)
-            if step % a.save_every == 0 or step == end or stop:
+            if evaluation_due(step):
+                save_and_evaluate(step)
+            elif step % a.save_every == 0 or stop:
                 save(step)
             if stop:
                 print(f"time is up after step {step}; --resume continues", flush=True)

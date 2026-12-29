@@ -64,3 +64,13 @@ def test_gradients_reach_every_parameter_and_memory_saving_changes_nothing(start
         assert net.later[0].physics_in.weight.grad.abs().max() > 0 and net.later[0].carry.weight.grad.abs().max() > 0
         grads.append(net.first.m_head.weight.grad)
     assert torch.allclose(grads[0], grads[1], rtol=1e-2, atol=1e-7)
+
+
+def test_images_are_not_rounded_to_16_bits(start, pair):
+    """bfloat16 in the last layer puts every value on steps of 4 to 8 HU."""
+    net = Unrolled(1)
+    net.load_denoiser(start)
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+        out = net.cuda()(pair[1])
+    v = out[(out > 0.125) & (out < 0.25)]
+    assert out.dtype == torch.float32 and ((v * 1024) % 1 == 0).float().mean() < 0.01

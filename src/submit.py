@@ -17,7 +17,7 @@ import h5py
 import numpy as np
 import torch
 
-from data import IMAGE_SHAPE, LEN, PER_FILE, ROOT, Images
+from data import IMAGE_SHAPE, LEN, PER_FILE, ROOT, Images, atomic_write
 from predict import Predictor
 
 COUNT = LEN["challenge"]
@@ -29,9 +29,12 @@ def file_shapes():
 
 def write_file(path, a):
     a = np.rint(a * 65536) / 65536  # steps of 1.5e-5 change no score, and the zip gets much smaller
-    with h5py.File(path + ".tmp", "w") as f:
-        f.create_dataset("data", data=a.astype(np.float32))
-    os.replace(path + ".tmp", path)
+
+    def write(f):
+        with h5py.File(f, "w") as h:
+            h.create_dataset("data", data=a.astype(np.float32))
+
+    atomic_write(path, write)
 
 
 def check(zip_path):

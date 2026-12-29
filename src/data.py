@@ -9,9 +9,11 @@ published post-log values are only their logarithm, so nothing is lost. Run agai
 """
 import argparse
 import hashlib
+import http.client
 import io
 import os
 import shutil
+import time
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -76,7 +78,7 @@ class RemoteFile(io.RawIOBase):
                         raise OSError(f"server ignored the byte range (status {r.status})")
                     chunk = r.read()
                 break
-            except OSError:
+            except (OSError, http.client.HTTPException):
                 if attempt == 3:
                     raise
         buf[: len(chunk)] = chunk
@@ -108,11 +110,25 @@ def n_parts(split):
     return -(-LEN[split.split("_")[1]] // PER_FILE)
 
 
+def atomic_write(path, write, wait=60):
+    """Write a file so that a crash or a power loss leaves the old one or the new one, never half of it."""
+    with open(path + ".tmp", "w+b") as f:
+        write(f)
+        f.flush()
+        os.fsync(f.fileno())
+    end = time.time() + wait
+    while True:
+        try:
+            return os.replace(path + ".tmp", path)
+        except PermissionError:  # Windows: another program is reading the old file at this moment
+            if time.time() > end:
+                raise
+            time.sleep(0.5)
+
+
 def save_npy(path, a):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "wb") as f:
-        np.save(f, a)
-    os.replace(path + ".tmp", path)
+    atomic_write(path, lambda f: np.save(f, a))
 
 
 def fetch_part(split, i):

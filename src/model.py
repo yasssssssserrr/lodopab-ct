@@ -43,7 +43,9 @@ class DRUNet(nn.Module):
         self.m_tail = nn.Conv2d(NC[0], 1, 3, 1, 1, bias=False)
 
     def forward(self, x, extra=None):
-        x1 = self.m_head(x)
+        # bfloat16 has 8 significant bits, steps of 4 to 8 HU: too coarse for the image itself, going in or out
+        with torch.autocast(x.device.type, enabled=False):
+            x1 = self.m_head(x.float())
         if extra is not None:
             x1 = x1 + extra
         x2 = self.m_down1(x1)
@@ -52,7 +54,8 @@ class DRUNet(nn.Module):
         x = self.m_up3(self.m_body(x4) + x4)
         x = self.m_up2(x + x3)
         feat = self.m_up1(x + x2) + x1
-        return self.m_tail(feat), feat
+        with torch.autocast(x.device.type, enabled=False):
+            return self.m_tail(feat.float()), feat
 
 
 class Pass(nn.Module):
