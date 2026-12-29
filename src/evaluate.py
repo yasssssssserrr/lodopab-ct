@@ -2,7 +2,8 @@
 
   python src/evaluate.py OUT.csv --weights fbp | A.pt [B.pt ...] [--no-tta] [--split validation] [--images 256] [--against OTHER.csv]
 
---against compares image by image, which shows differences far smaller than the spread between images.
+--against compares image by image, which shows differences far smaller than the spread between images. Its standard error
+treats images as independent. Neighbouring slices of a patient are not, so the true one is larger.
 """
 import argparse
 import csv
