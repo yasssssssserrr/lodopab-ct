@@ -157,6 +157,7 @@ def main(argv=None, assets=ASSETS):
         "z_steps": Z_STEPS,
         "mu_max": MU_MAX,
     }
+    shutil.copy(os.path.join(ROOT, "figures", "architecture.png"), os.path.join(HERE, "dist"))
     with open(os.path.join(tmp, "manifest.json"), "w") as f:
         json.dump(manifest, f)
     shutil.rmtree(assets, ignore_errors=True)

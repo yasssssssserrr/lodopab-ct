@@ -1,6 +1,6 @@
 """LoDoPaB-CT data: download without storing the zips, and read access.
 
-  python src/data.py fetch SPLIT [--files N] [--jobs 4]     SPLIT: see SOURCES, or 'weights'
+  python src/data.py fetch SPLIT [--files N] [--jobs 2]     SPLIT: see SOURCES, or 'weights'
   python src/data.py status
 
 Zip members are read one by one over HTTP and stored as .npy, so the disk never holds a zip next to its copy.
@@ -14,8 +14,10 @@ import io
 import os
 import shutil
 import time
+import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 import h5py
@@ -45,13 +47,31 @@ DRUNET_BYTES = 130569961
 KEEP_FREE = 5e9  # bytes of disk that a download never uses
 
 
+def http_get(url, method="GET", first=None, last=None, tries=8):
+    """Headers and body, optionally of a byte range. Waits as long as the server asks when it has had enough requests."""
+    headers = {} if first is None else {"Range": f"bytes={first}-{last}"}
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers, method=method), timeout=120) as r:
+                if headers and r.status != 206:
+                    raise OSError(f"server ignored the byte range (status {r.status})")
+                return r.headers, r.read()
+        except (OSError, http.client.HTTPException) as e:
+            code = getattr(e, "code", None)
+            if attempt == tries - 1 or (code and code < 500 and code != 429):
+                raise
+            asked = e.headers.get("Retry-After", "") if code else ""
+            wait = int(asked) + 1 if asked.isdigit() else (60 if code == 429 else 5) * (attempt + 1)
+            print(f"{e}: next try in {wait} s", flush=True)
+            time.sleep(wait)
+
+
 class RemoteFile(io.RawIOBase):
     """Read-only file over HTTP ranges, enough for zipfile."""
 
     def __init__(self, url):
         self.url, self.pos = url, 0
-        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as r:
-            self.size = int(r.headers["Content-Length"])
+        self.size = int(http_get(url, "HEAD")[0]["Content-Length"])
 
     def seekable(self):
         return True
@@ -70,17 +90,7 @@ class RemoteFile(io.RawIOBase):
         if self.pos >= self.size:
             return 0
         end = min(self.size, self.pos + len(buf)) - 1
-        req = urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{end}"})
-        for attempt in range(4):
-            try:
-                with urllib.request.urlopen(req, timeout=120) as r:
-                    if r.status != 206:
-                        raise OSError(f"server ignored the byte range (status {r.status})")
-                    chunk = r.read()
-                break
-            except (OSError, http.client.HTTPException):
-                if attempt == 3:
-                    raise
+        chunk = http_get(self.url, first=self.pos, last=end)[1]
         buf[: len(chunk)] = chunk
         self.pos += len(chunk)
         return len(chunk)
@@ -131,16 +141,33 @@ def save_npy(path, a):
     atomic_write(path, lambda f: np.save(f, a))
 
 
-def fetch_part(split, i):
+def zip_url(split):
+    record, name = SOURCES[split]
+    return f"https://zenodo.org/records/{record}/files/{name}.zip"
+
+
+def zip_directory(split):
+    with zipfile.ZipFile(io.BufferedReader(RemoteFile(zip_url(split)), 1 << 20)) as z:
+        return {m.filename: m for m in z.infolist()}
+
+
+def read_member(url, m):
+    """One file of a remote zip with a single request."""
+    spare = 4096  # the header in front of the data can be longer than in the directory
+    raw = http_get(url, first=m.header_offset, last=m.header_offset + 30 + len(m.filename) + spare + m.compress_size)[1]
+    begin = 30 + int.from_bytes(raw[26:28], "little") + int.from_bytes(raw[28:30], "little")
+    packed = raw[begin : begin + m.compress_size]
+    out = zlib.decompress(packed, -15) if m.compress_type == zipfile.ZIP_DEFLATED else packed
+    if len(out) != m.file_size or zlib.crc32(out) != m.CRC:
+        raise OSError(f"{m.filename} arrived damaged")
+    return out
+
+
+def fetch_part(split, i, members):
     path = part_path(split, i)
-    if os.path.exists(path):
-        return f"{split} {i:03d} already there"
     if shutil.disk_usage(ROOT).free < KEEP_FREE:
         raise SystemExit(f"stopped: less than {KEEP_FREE / 1e9:.0f} GB free on this disk")
-    record, name = SOURCES[split]
-    url = f"https://zenodo.org/records/{record}/files/{name}.zip"
-    with zipfile.ZipFile(io.BufferedReader(RemoteFile(url), 8 << 20)) as z:
-        raw = z.read(f"{name}_{i:03d}.hdf5")  # zipfile checks the CRC
+    raw = read_member(zip_url(split), members[f"{SOURCES[split][1]}_{i:03d}.hdf5"])
     count = min(PER_FILE, LEN[split.split("_")[1]] - i * PER_FILE)
     with h5py.File(io.BytesIO(raw), "r") as f:
         a = f["data"][:count]
@@ -148,10 +175,14 @@ def fetch_part(split, i):
     return f"{split} {i:03d} {a.shape}"
 
 
-def fetch(split, files=None, jobs=4):
-    todo = range(n_parts(split) if files is None else min(files, n_parts(split)))
+def fetch(split, files=None, jobs=2):
+    todo = [i for i in range(min(files or n_parts(split), n_parts(split))) if not os.path.exists(part_path(split, i))]
+    if not todo:
+        print(split, "is already there")
+        return
+    members = zip_directory(split)
     with ThreadPoolExecutor(jobs) as ex:
-        for msg in ex.map(lambda i: fetch_part(split, i), todo):
+        for msg in ex.map(lambda i: fetch_part(split, i, members), todo):
             print(msg, flush=True)
 
 
@@ -202,7 +233,7 @@ if __name__ == "__main__":
     f = sub.add_parser("fetch")
     f.add_argument("split", choices=[*SOURCES, "weights"])
     f.add_argument("--files", type=int, help="only the first N files of the split")
-    f.add_argument("--jobs", type=int, default=4)
+    f.add_argument("--jobs", type=int, default=2)
     sub.add_parser("status")
     a = ap.parse_args()
     if a.cmd == "status":

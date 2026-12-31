@@ -22,6 +22,7 @@
     <a href="#measurement">Measurement</a>
     <a href="#scores">Scores</a>
     <a href="#training">Training</a>
+    <a href="#model">Model</a>
     <button type="button" id="help-open">How it works</button>
   </nav>
   <button type="button" id="theme" class="icon-button" aria-label="Switch between light and dark">
@@ -31,6 +32,7 @@
 
 <main class="page" id="top">
   <h1 class="page-title">Low-dose chest CT, reconstructed from 4096 photons per detector pixel</h1>
+  <p class="lead">Stage 1, the network shown here, was first on the <a href="https://lodopab.grand-challenge.org/evaluation/challenge/leaderboard/">LoDoPaB-CT challenge leaderboard</a> in all four metrics on 31 December 2026, with a PSNR of 36.65 dB. <a href="https://github.com/yasssssssserrr/lodopab-ct">Code on GitHub</a></p>
   <p id="problem" class="problem" role="alert" hidden></p>
 
   <div class="workspace" id="workspace" tabindex="-1">
@@ -113,7 +115,19 @@
     </div>
     <div id="training-charts"></div>
   </section>
+
+  <section class="page-section" id="model" aria-labelledby="model-title">
+    <div class="offset-head">
+      <h2 id="model-title">Model</h2>
+      <p>The winning network is pass 1 alone: a denoiser that gets the filtered backprojection and a map of its expected noise. Passes 2 to 4 are built and tested but were not trained.</p>
+    </div>
+    <a class="figure-link" href="architecture.png" aria-label="Open the architecture figure in full size"><img src="architecture.png" width="2388" height="1654" loading="lazy" alt="Architecture in three panels: the unrolled reconstruction with four passes, one later pass in detail, and the DRUNet denoiser."></a>
+  </section>
 </main>
+<footer class="page site-footer">
+  <p>Data: <a href="https://doi.org/10.5281/zenodo.3384092">LoDoPaB-CT</a> and its <a href="https://doi.org/10.5281/zenodo.3874937">challenge set</a> (Leuschner et al.), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shown here as reconstructions, differences and stored values. The network started from the published weights of <a href="https://github.com/cszn/KAIR">DRUNet</a> (MIT).</p>
+  <p>Research on a public benchmark. Not a medical device, and not for diagnosis.</p>
+</footer>
 
 <div class="tooltip" id="tooltip" role="status" hidden></div>
 
@@ -123,8 +137,8 @@
   <div class="modal-body">
     <h3>First image</h3>
     <p>Filtered backprojection turns the photon counts into an image with strong, streaky noise. The counts also tell how strong the noise is at every pixel, and the network gets that map too.</p>
-    <h3>Repeated passes</h3>
-    <p>A denoising network cleans the image. The result is projected again, exactly as the challenge simulates its scanner, and compared with the measured counts. What the image cannot explain goes back into the next pass.</p>
+    <h3>The network</h3>
+    <p>A denoising network cleans the first image in one pass. It learned from 35,820 images, with new simulated photon noise at every step.</p>
     <h3>Fit to the measurement</h3>
     <p>This is the spread of measured minus expected photon counts, relative to photon noise. At 1.00 only noise is left. Above 1 the image contradicts the measurement somewhere. The ground truth itself gives 1.00.</p>
     <h3>Scores</h3>

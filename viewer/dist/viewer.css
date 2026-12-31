@@ -77,3 +77,12 @@ label.field-row { justify-content: flex-start; }
 /* The whole image fits on a laptop screen. */
 @media (min-width: 1041px) { .stage:not(.side) { max-width: max(420px, calc(100vh - 170px)); } }
 @media (max-width: 1040px) { .stage-column { order: -1; min-width: 0; } }
+
+.page-title:has(+ .lead) { padding-bottom: 20px; }
+.lead { max-width: 68ch; margin-bottom: 40px; color: var(--secondary); }
+.lead a, .site-footer a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* The figure has a white background of its own, also in the dark theme. */
+.figure-link { display: block; padding: 16px; border-radius: var(--radius); background: #fff; }
+.figure-link img { display: block; width: 100%; height: auto; }
+.site-footer { padding-block: 32px 56px; color: var(--tertiary); font-size: 14.5px; line-height: 21px; }
+.site-footer p { max-width: 76ch; margin-bottom: 8px; }

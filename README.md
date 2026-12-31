@@ -1,8 +1,14 @@
 # LoDoPaB-CT reconstruction
 
-A pipeline for the [LoDoPaB-CT challenge](https://lodopab.grand-challenge.org/): turn low-dose CT measurements of the chest (1000 directions, 513 detector pixels, 4096 photons per pixel) into images of 362 × 362 pixels. **No network has been trained yet.** What has been measured so far is in [results/RESULTS.md](results/RESULTS.md).
+A pipeline for the [LoDoPaB-CT challenge](https://lodopab.grand-challenge.org/): turn low-dose CT measurements of the chest (1000 directions, 513 detector pixels, 4096 photons per pixel) into images of 362 × 362 pixels. The final network is stage 1 (pass 1 alone), first on the challenge leaderboard on 31 December 2026 with 36.65 dB. Stage 2 (passes 2 to 4) is built and tested but was not trained. What has been measured so far is in [results/RESULTS.md](results/RESULTS.md).
+
+**[Open the viewer](https://yasssssssserrr.github.io/lodopab-ct/)**: compare the reconstructions with the ground truth and the measurement in the browser.
 
 ## Method
+
+![Architecture: scanner physics and a pretrained denoiser, unrolled over four passes](figures/architecture.png)
+
+*Architecture. **The winning submission uses pass 1 only**; passes 2 to 4 were not trained. (a) The photon counts give a first image x₀ (filtered backprojection) and a map σ of its expected noise. Pass 1 cleans the image; passes 2 to 4 compare it with the measurement and correct it. (b) A later pass projects the image with the scanner model A, and feeds the difference to the measurement back in two ways: filtered (FBP) and weighted by the photon counts (g). h are the features before the last layer. (c) The denoiser, [DRUNet](https://arxiv.org/abs/2008.13751). SSIM₁ is the SSIM with data range 1; σ includes a factor of 1.5; the networks see the 362 × 362 image with a mirrored border of 3 pixels. The images are validation image 0, with x₁ from the finished stage 1. Data: [LoDoPaB-CT](https://doi.org/10.5281/zenodo.3384092), CC BY 4.0. Vector version: [architecture.pdf](figures/architecture.pdf).*
 
 1. **Scanner model** (`src/physics.py`). The organizers' simulation, on the GPU and with gradients. Checked against their real measurements: the leftover has exactly the spread of photon noise.
 2. **Fresh noise at every step.** Training measurements are simulated from the images while training. The network never sees the same noise twice, and the 30 GB of training measurements are not needed.
@@ -41,8 +47,8 @@ Every command goes on where it stopped if you start it again. Training needs `--
 .venv\Scripts\python src\evaluate.py results\eval_stage1.csv --weights results\stage1.pt
 .venv\Scripts\python src\evaluate.py results\eval_stage2.csv --weights results\stage2.pt --against results\eval_stage1.csv
 
-# 5. Submission: about 1.6 hours per four-pass network, checked before it is called finished
-.venv\Scripts\python src\submit.py first --weights results\stage2.pt
+# 5. Submission: about 0.3 hours for one pass, 1.6 hours for four, checked before it is called finished
+.venv\Scripts\python src\submit.py stage1 --weights results\stage1.pt
 ```
 
 The zip is in `results\submissions\`. You upload it yourself. The challenge allows 3 submissions per day.
@@ -54,11 +60,11 @@ To train in pieces, add `--minutes 480` and go on later with the same command pl
 ## Viewer
 
 ```powershell
-.venv\Scripts\python viewer\build_assets.py --model "Stage 2=results\stage2.pt"
+.venv\Scripts\python viewer\build_assets.py --model "Stage 1=results\stage1.pt" --score-images 256
 .venv\Scripts\python viewer\serve.py
 ```
 
-Then open http://127.0.0.1:4330. It compares any two methods or the ground truth (divider, side by side, difference in HU), shows the measurement and what the image leaves unexplained in it, and links every pixel to its place in the measurement. Without `--model` it shows the methods that need no training.
+Then open http://127.0.0.1:4330. It compares any two methods or the ground truth (divider, side by side, difference in HU), shows the measurement and what the image leaves unexplained in it, and links every pixel to its place in the measurement. Without `--model` it shows the methods that need no training. The website is the finished folder `viewer/dist` on the branch `gh-pages`.
 
 ## Tests
 
@@ -71,3 +77,9 @@ node --test viewer/test_viewer.mjs
 
 - Validation images are never trained on. `--splits train test` adds the public test images for a final network. Its scores on the test images mean nothing then.
 - No LIDC-IDRI data and no weights trained on it. The challenge images come from that collection, so its originals contain the answers.
+
+## Licence and credits
+
+The code is under the [MIT licence](LICENSE). The denoiser and its published weights come from [KAIR](https://github.com/cszn/KAIR) (Kai Zhang, MIT). The CT data are [LoDoPaB-CT](https://doi.org/10.5281/zenodo.3384092) and its [challenge set](https://doi.org/10.5281/zenodo.3874937) (Leuschner et al., CC BY 4.0). They are not in this repository, apart from the small images in the figure.
+
+This is research on a public benchmark, not a medical device.

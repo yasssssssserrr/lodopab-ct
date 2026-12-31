@@ -6,8 +6,9 @@ const MODES = { wipe: "Divider", side: "Side by side", difference: "Difference" 
 const SINO_MODES = { line: "Attenuation", counts: "Photon counts", residual: "Left over" };
 const SPLITS = { validation: "Validation", challenge: "Challenge" };
 const METRICS = { psnr: ["PSNR", 2, " dB"], ssim: ["SSIM", 4, ""], psnr_1: ["PSNR, range 1", 2, " dB"], ssim_1: ["SSIM, range 1", 4, ""] };
-// Public leaderboard of the challenge, read on 29 December 2026.
-const LEADERBOARD = [["huangbz, first place", 36.6, 0.87, 40.87, 0.93]];
+// Public leaderboard of the challenge, read on 31 December 2026.
+// The baseline on the challenge set: table 1 of arXiv 2403.03551.
+const LEADERBOARD = [["Stage 1, first place", 36.65, 0.87, 40.92, 0.93], ["huangbz, second place", 36.6, 0.87, 40.87, 0.93], ["Smoothed backprojection", 30.19, 0.7274, 34.46, 0.8356]];
 const MAX_ZOOM = 8;
 
 const state = {
@@ -311,14 +312,14 @@ function drawProfile() {
 
 function drawScores() {
   const { scores, methods, scored, validation_size: size } = state.manifest;
-  $("scores-intro").textContent = `Mean over ${scored} validation images${scored < size ? ` of ${size}` : ""}. The leaderboard row was measured on the challenge set, which holds other patients, so compare it only roughly.`;
+  $("scores-intro").textContent = `Mean over ${scored} validation images${scored < size ? ` of ${size}` : ""}. The challenge images are other patients and harder, so every method scores lower there. Compare the two groups only through the methods that are in both.`;
   const group = (name) => el("tr", { class: "group" }, el("th", { colspan: 5, scope: "colgroup" }, name));
   const row = (label, note, values) => el("tr", {}, el("th", { scope: "row" }, label, ...(note ? [el("small", {}, note)] : [])), ...values.map((v) => el("td", {}, v)));
   $("score-table").replaceChildren(
     el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Method"), ...Object.values(METRICS).map(([name, , unit]) => el("th", { scope: "col" }, name + (unit ? " (dB)" : ""))))),
     el("tbody", {},
       ...methods.map((m) => row(m.label, m.note, Object.entries(METRICS).map(([k, [, digits]]) => scores[m.id].mean[k].toFixed(digits)))),
-      group("Challenge leaderboard, 29 December 2026"),
+      group("Challenge leaderboard, 31 December 2026"),
       ...LEADERBOARD.map(([name, ...values]) => row(name, "", values.map((v) => v.toFixed(2))))));
 }
 
@@ -361,7 +362,7 @@ function drawTraining() {
   $("training-charts").replaceChildren();
   for (const [name, rows] of curves) {
     const chart = svg("svg", { role: "img", "aria-label": `Validation PSNR of ${name}` }), values = rows.map((r) => r.psnr);
-    $("training-charts").append(el("figure", { class: "chart" }, el("figcaption", {}, el("h3", {}, name), el("span", { class: "readout" }, `Best ${Math.max(...values).toFixed(2)} dB, ${rows.at(-1).hours.toFixed(1)} hours so far`)), chart));
+    $("training-charts").append(el("figure", { class: "chart" }, el("figcaption", {}, el("h3", {}, name), el("span", { class: "readout" }, `Best ${Math.max(...values).toFixed(2)} dB, ${rows.at(-1).hours.toFixed(1)} hours`)), chart));
     const { x, y } = frame(chart, 220, [rows[0].step, rows.at(-1).step], [Math.min(...values), Math.max(...values)], "Step", (v) => v.toFixed(2));
     chart.append(svg("path", { class: "line s1", d: pathOf(rows.map((r) => [x(r.step), y(r.psnr)])) }));
     chart.addEventListener("pointermove", (e) => {

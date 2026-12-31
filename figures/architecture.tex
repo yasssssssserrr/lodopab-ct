@@ -1,0 +1,115 @@
+% Architecture figure. Build: pdflatex architecture.tex   (images: python figures/images.py results/stage1.pt)
+\documentclass[11pt,border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,stix2,bm,graphicx,tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,fit,backgrounds,decorations.pathreplacing}
+\definecolor{net}{HTML}{2F5D9B}\definecolor{phy}{HTML}{B8691B}\definecolor{add}{HTML}{2E7D5B}\definecolor{ink}{HTML}{222222}\definecolor{soft}{HTML}{6B6F76}
+\newcommand{\x}{\bm{x}}\newcommand{\n}{\bm{n}}\newcommand{\y}{\bm{y}}\newcommand{\sg}{\bm{\sigma}}\newcommand{\h}{\bm{h}}\newcommand{\A}{\mathbf{A}}\newcommand{\At}{\mathbf{A}^{\!\top}}
+\newcommand{\img}[2]{\includegraphics[width=#1,height=#1]{img/#2.png}}
+\begin{document}
+\begin{tikzpicture}[ink,line width=.6pt,>={Stealth[length=5pt,width=4.2pt]},
+  box/.style={draw,rounded corners=1.6pt,align=center,inner sep=3pt,minimum height=.85cm,font=\small},
+  net/.style={box,draw=net,fill=net!13}, phy/.style={box,draw=phy,fill=phy!13}, zero/.style={box,draw=add,fill=add!13},
+  tile/.style={inner sep=0,draw=ink,line width=.5pt}, op/.style={circle,draw,fill=white,inner sep=0,minimum size=.46cm,font=\small},
+  cat/.style={draw,fill=ink,inner sep=0,minimum width=.09cm,minimum height=.75cm},
+  lab/.style={font=\small,inner sep=2pt}, dim/.style={font=\scriptsize,text=soft,inner sep=2pt,align=center},
+  carry/.style={->,draw=add,line width=.9pt}, train/.style={->,densely dashed,draw=soft}, meas/.style={->,draw=phy,line width=.8pt},
+  title/.style={font=\normalsize\bfseries,anchor=west,inner sep=0}]
+
+% ------------------------------------------------------------------ (a)
+\node[title] at (-1.6,3.75) {(a)\enspace Unrolled reconstruction};
+\node[tile] (n) at (0,0) {\includegraphics[width=3.1cm,height=1.6cm]{img/counts.png}};
+\node[lab,above=1pt of n] {photon counts $\n$}; \node[dim,below=1pt of n] {1000 angles $\times$ 513 pixels};
+\node[phy] (fbp) at (3.35,.95) {$-\log$, FBP};
+\node[phy] (nm) at (3.35,-.95) {noise model};
+\node[tile] (x0) at (5.75,.95) {\img{1.55cm}{fbp}}; \node[tile] (sd) at (5.75,-.95) {\img{1.55cm}{std}};
+\node[lab,above=1pt of x0] {$\x_0$}; \node[lab,below=1pt of sd] {$\sg$};
+\draw[->] (n.east) -- ++(.35,0) |- (fbp.west); \draw[->] (n.east) -- ++(.35,0) |- (nm.west);
+\draw[->] (fbp) -- (x0); \draw[->] (nm) -- (sd);
+\node[cat] (c1) at (7.2,0) {};
+\draw[->] (x0.east) -| ($(c1.north)+(0,.02)$); \draw[->] (sd.east) -| ($(c1.south)-(0,.02)$);
+\node[net,minimum height=1.75cm,minimum width=1.55cm] (p1) at (8.65,0) {\textbf{Pass 1}\\[1pt]DRUNet $\theta_1$};
+\draw[->] (c1) -- (p1);
+\node[tile] (x1) at (11.05,0) {\img{1.55cm}{x1}}; \node[lab,below=1pt of x1] {$\x_1$}; \draw[->] (p1) -- (x1);
+\foreach \k/\px in {2/13.35,3/16.05,4/18.75}
+  \node[net,minimum height=1.75cm,minimum width=1.55cm] (p\k) at (\px,0) {\textbf{Pass \k}\\[1pt]panel (b), $\theta_\k$};
+\draw[->] (x1) -- (p2); \draw[->] (p2) -- node[lab,above]{$\x_2$} (p3); \draw[->] (p3) -- node[lab,above]{$\x_3$} (p4);
+\foreach \a/\b in {1/2,2/3,3/4} \draw[carry] ($(p\a.north)+(.35,0)$) -- ++(0,.55) -| node[lab,above,pos=.25,text=add]{$\h_\a$} ($(p\b.north)-(.35,0)$);
+% measurement bus
+\coordinate (bus) at (0,-2.55);
+\draw[draw=phy,line width=.8pt] ($(n.south)-(0,.42)$) -- (bus) -- (18.75,-2.55);
+\foreach \k in {2,3,4} \draw[meas] (p\k |- bus) -- (p\k.south);
+\node[lab,text=phy,fill=white] at (7.6,-2.55) {the measurement enters every pass: $\n,\ \y=-\ln(\n/N_0)/\mu_{\max},\ \sg$};
+% output and training
+\node[op,minimum size=.62cm] (L) at (21.6,0) {$\mathcal{L}$};
+\draw[->] (p4) -- node[lab,above]{$\hat{\x}=\x_4$} (L);
+\node[tile] (gt) at (24.35,0) {\img{1.55cm}{truth}}; \node[lab,below=1pt of gt,align=center] {ground truth $\x$}; \draw[train] (gt) -- (L);
+\draw[train] (gt.north) -- ++(0,2.1) -| node[lab,pos=.25,fill=white,text=ink]{training only: a new simulated scan at every step,\enspace $\n\sim\mathrm{Poisson}\bigl(N_0\,e^{-\mu_{\max}\A\x}\bigr)$} ($(n.north)+(0,.55)$);
+\node[lab] at (22.75,-2.55) {$\mathcal{L}=-\mathrm{PSNR}-10\,(\mathrm{SSIM}+\mathrm{SSIM}_1)$};
+% stages
+\draw[decorate,decoration={brace,mirror,amplitude=4pt},draw=soft] (7.1,-3.0) -- node[dim,below=4pt,font=\small]{\textbf{stage 1}: pass 1 alone} (9.5,-3.0);
+\draw[decorate,decoration={brace,mirror,amplitude=4pt},draw=soft] (7.1,-3.85) -- node[dim,below=4pt,font=\small]{\textbf{stage 2}: all four passes together, each with its own weights (130.6\,M in total), started from stage 1} (19.6,-3.85);
+
+% ------------------------------------------------------------------ (b)
+\begin{scope}[shift={(-1.1,-9.6)}]
+\node[title] at (-.5,4.15) {(b)\enspace One later pass, $k=2,3,4$};
+\node[lab] (xi) at (-.1,0) {$\x_{k-1}$};
+\node[phy] (A) at (1.45,0) {$\A$}; \node[op] (m) at (2.75,0) {$-$};
+\node[lab] (yy) at (2.75,1.15) {$\y$}; \coordinate (r) at (3.75,0);
+\draw[->] (xi) -- (A); \draw[->] (A) -- (m); \draw[meas] (yy) -- (m);
+\draw (m) -- (r); \fill (r) circle (1.4pt); \node[lab,right=3pt] at (r) {$\bm{r}_k=\y-\A\x_{k-1}$};
+\node[phy] (F) at (5.0,2.2) {FBP}; \node[op,draw=net,fill=net!13] (al) at (6.35,2.2) {$\alpha_k$}; \node[op] (pl) at (7.5,2.2) {$+$};
+\draw[->] (r) |- (F); \draw[->] (F) -- (al); \draw[->] (al) -- (pl);
+\draw[->] (xi.north) -- ++(0,2.95) -| (pl.north);
+\node[cat] (cs) at (8.5,2.2) {}; \draw[->] (pl) -- (cs); \node[lab] (sg) at (8.5,3.5) {$\sg$}; \draw[meas] (sg) -- (cs.north);
+\node[phy,minimum height=1.05cm] (G) at (5.45,-2.2) {$\dfrac{\At(\n\odot\bm{r}_k)}{\At(\n\odot\A\mathbf{1})}$};
+\draw[->] (r) |- (G); \node[cat] (cg) at (7.5,-2.2) {}; \draw[->] (G) -- node[lab,above]{$\bm{g}_k$} (cg);
+\draw[->] (xi.south) -- ++(0,-3.0) -| (cg.south);
+\node[net] (H) at (9.9,2.2) {Conv\\[-1pt]$3{\times}3$}; \draw[->] (cs) -- (H);
+\node[zero] (Z) at (9.9,-2.2) {Conv $3{\times}3$\\[-1pt]zero init}; \draw[->] (cg) -- (Z);
+\node[zero] (C) at (9.9,0) {Conv $1{\times}1$\\[-1pt]zero init}; \node[lab,text=add] (hh) at (8.15,0) {$\h_{k-1}$}; \draw[carry] (hh) -- (C);
+\node[op] (sum) at (11.5,0) {$+$}; \draw[->] (H) -| (sum); \draw[->] (Z) -| (sum); \draw[->] (C) -- (sum);
+\node[net,minimum height=1.9cm] (D) at (12.95,0) {rest of\\DRUNet,\\panel (c)}; \draw[->] (sum) -- (D);
+\node[lab] (xo) at (14.45,.5) {$\x_k$}; \node[lab,text=add] (ho) at (14.45,-.5) {$\h_k$};
+\draw[->] (D.east |- xo) -- (xo); \draw[carry] (D.east |- ho) -- (ho);
+\end{scope}
+
+% ------------------------------------------------------------------ (c)
+\begin{scope}[shift={(14.85,-7.1)}]
+\node[title] at (-.95,1.65) {(c)\enspace DRUNet, 32.6\,M weights};
+\tikzset{>={Stealth[length=3.8pt,width=3.6pt]},r4/.style={net,minimum width=.7cm,minimum height=.75cm,inner sep=1pt}}
+\foreach \l/\ch/\rs in {0/64/368,1/128/184,2/256/92}{
+  \pgfmathsetmacro{\yy}{-1.65*\l}\pgfmathsetmacro{\xl}{.6+1.15*\l}
+  \coordinate (P\l) at (\xl,\yy);
+  \node[r4] (E\l) at (\xl+.75,\yy) {R$_4$};
+  \node[r4] (U\l) at ({9.5-\xl-.75},\yy) {R$_4$};
+  \node[op,minimum size=.34cm,font=\scriptsize] (S\l) at ({9.5-\xl},\yy) {$+$};
+  \draw[->] (P\l) -- (E\l); \draw[->] (U\l) -- (S\l);
+  \draw[->,draw=soft] (P\l) -- ++(0,.62) -| (S\l.north); \fill (P\l) circle (1.4pt);
+  \node[dim] at (4.75,\yy+.8) {\ch{} channels, $\rs{\times}\rs$};
+}
+\coordinate (P3) at (4.05,-4.95); \node[r4] (B) at (4.75,-4.95) {R$_4$};
+\node[op,minimum size=.34cm,font=\scriptsize] (S3) at (5.45,-4.95) {$+$};
+\draw[->] (P3) -- (B); \draw[->] (B) -- (S3); \draw[->,draw=soft] (P3) -- ++(0,.62) -| (S3.north); \fill (P3) circle (1.4pt);
+\node[dim] at (4.75,-5.55) {512 channels, $46{\times}46$};
+\foreach \a/\b in {0/1,1/2,2/3} {
+  \draw[draw=net,line width=1pt,->] (E\a.south) |- node[lab,pos=.25,left,text=net,font=\scriptsize]{$\downarrow$2} (P\b);
+  \draw[draw=net,line width=1pt,->] (S\b.east) -| node[lab,pos=.75,right,text=net,font=\scriptsize]{$\uparrow$2} (U\a.south);
+}
+\node[net] (hd) at (-.45,0) {Conv\\[-1pt]$3{\times}3$}; \draw (hd) -- (P0);
+\node[lab,align=center] (in) at (-.45,-1.35) {image, $\sg$}; \draw[->] (in) -- (hd);
+\node[net] (tl) at (10.05,0) {Conv\\[-1pt]$3{\times}3$}; \draw[->] (S0) -- (tl); \coordinate (tap) at (9.22,0); \fill[add] (tap) circle (1.4pt);
+\node[lab,text=add] (hc) at (9.22,-1.35) {$\h_k$}; \draw[carry] (tap) -- (hc);
+\node[lab] (xc) at (10.05,-1.35) {$\x_k$}; \draw[->] (tl) -- (xc);
+\end{scope}
+
+% ------------------------------------------------------------------ legend
+\begin{scope}[shift={(-1.6,-13.9)},every node/.append style={font=\small}]
+\foreach \c/\t/\p in {net/network layers{,} trained; they start from published weights/0,phy/scanner physics{,} nothing to train/9.4,add/start at zero{:} each new pass begins as plain DRUNet/17.1}
+  {\node[draw=\c,fill=\c!13,rounded corners=1pt,minimum width=.42cm,minimum height=.28cm,inner sep=0] at (\p+.2,0) {}; \node[anchor=west,inner sep=2pt] at (\p+.5,0) {\t};}
+\node[cat,minimum height=.4cm] at (.2,-.6) {}; \node[anchor=west,inner sep=2pt] at (.5,-.6) {join as channels};
+\node[anchor=west,inner sep=2pt] at (5.0,-.6) {R$_4$: four residual blocks $\bm{u}+\mathrm{Conv}(\mathrm{ReLU}(\mathrm{Conv}(\bm{u})))$};
+\node[anchor=west,inner sep=2pt] at (17.1,-.6) {$\downarrow$2, $\uparrow$2: $2{\times}2$ convolutions with stride 2};
+\end{scope}
+\end{tikzpicture}
+\end{document}

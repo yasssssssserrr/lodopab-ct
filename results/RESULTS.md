@@ -1,15 +1,28 @@
 # Results
 
-No network has been trained. These are methods that need no training, on **128 of the 3522 validation images** (the first file), so the means are preliminary. Measured with `src/evaluate.py` on the organizers' own measurements, 29 December 2026.
+All 3522 validation images, measured with the organizers' own measurements, 29 and 30 December 2026.
 
 | Method | PSNR (dB) | SSIM | PSNR, range 1 (dB) | SSIM, range 1 |
 |---|---|---|---|---|
-| Filtered backprojection | 23.77 | 0.385 | 27.62 | 0.488 |
-| Smoothed backprojection (Hann, the organizers' baseline) | 31.65 | 0.782 | 35.49 | 0.869 |
-| Published DRUNet, never trained on CT | 33.97 | 0.832 | 37.81 | 0.902 |
-| *First place on the challenge set, 29 December 2026* | *36.60* | *0.87* | *40.87* | *0.93* |
+| Filtered backprojection | 23.80 | 0.392 | 27.96 | 0.504 |
+| Smoothed backprojection (Hann, the organizers' baseline) | 31.24 | 0.778 | 35.41 | 0.869 |
+| Published DRUNet, never trained on CT | 33.78 | 0.827 | 37.95 | 0.903 |
+| Stage 1 after 10,000 of 200,000 steps (about 1 hour) | 37.12 | 0.886 | 41.28 | 0.938 |
+| Stage 1, finished (14.7 hours) | 37.36 | 0.891 | 41.52 | 0.940 |
+| Stage 1, finished, 8 flips and turns averaged | 37.41 | 0.891 | 41.57 | 0.941 |
 
-Averaging 8 flips and turns adds 0.051 dB to the untrained DRUNet (32 images).
+**These numbers cannot be compared directly with the leaderboard.** The challenge images are harder:
+
+| On the challenge set | PSNR (dB) | SSIM | PSNR, range 1 (dB) | SSIM, range 1 |
+|---|---|---|---|---|
+| The same baseline ([Selig et al.](https://arxiv.org/abs/2403.03551), table 1) | 30.19 | 0.727 | 34.46 | 0.836 |
+| U-Net of the organizers (same table) | 36.00 | 0.862 | 40.28 | 0.923 |
+| huangbz, first place until 30 December 2026 | 36.60 | 0.87 | 40.87 | 0.93 |
+| **Stage 1, 8 flips and turns averaged: first place, 30 December 2026** | **36.65** | **0.87** | **40.92** | **0.93** |
+
+The submission ranks first in all four metrics ([leaderboard](https://lodopab.grand-challenge.org/evaluation/challenge/leaderboard/), seen on 31 December 2026). From validation to challenge it loses 0.76 dB; the baseline loses 1.05 dB.
+
+Averaging 8 flips and turns adds 0.050 dB to stage 1 (standard error 0.0004, all 3522 images).
 
 ## Checks of the scanner model
 
