@@ -5,7 +5,7 @@
   --text: #121317; --body: #202124; --secondary: #45474d; --tertiary: #5f6368;
   --line: rgba(33, 34, 38, 0.12); --control-line: #80868b; --track: #dadce0;
   --ink: #121317; --on-ink: #ffffff;
-  --accent: #1a73e8; --mint: #007b83; --red: #c5221f; --series-1: #2a78d6; --series-2: #eb6834;
+  --accent: #1a73e8; --red: #c5221f; --series-1: #2a78d6; --series-2: #eb6834;
   --glass: rgba(255, 255, 255, 0.92);
   --sans: "Google Sans Flex", "Google Sans", "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
@@ -18,7 +18,7 @@
   --text: #f8f9fc; --body: #e8eaed; --secondary: #c4c7cc; --tertiary: #a4a8ae;
   --line: rgba(255, 255, 255, 0.16); --control-line: #8d9298; --track: #4a4c53;
   --ink: #f8f9fc; --on-ink: #121317;
-  --accent: #8ab4f8; --mint: #78d9e0; --red: #f28b82; --series-1: #3987e5; --series-2: #d95926;
+  --accent: #8ab4f8; --red: #f28b82; --series-1: #3987e5; --series-2: #d95926;
   --glass: rgba(18, 19, 23, 0.92);
 }
 

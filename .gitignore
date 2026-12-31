@@ -2,7 +2,7 @@
 data/
 results/*
 !results/RESULTS.md
-viewer/dist/assets/
+viewer/dist/assets*/
 __pycache__/
 .pytest_cache/
 viewer/dist/architecture.png

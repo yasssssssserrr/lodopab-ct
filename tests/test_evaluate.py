@@ -33,6 +33,9 @@ def test_half_the_error_is_6_dB_better_and_no_file_is_overwritten(monkeypatch, t
     monkeypatch.setattr(evaluate, "Images", FakeImages)
     monkeypatch.setattr(evaluate, "Predictor", FakePredictor)
     worse, better = str(tmp_path / "worse.csv"), str(tmp_path / "better.csv")
+    with pytest.raises(FileNotFoundError):
+        evaluate.main([worse, "--weights", "0.02", "--against", better])
+    assert not (tmp_path / "worse.csv").exists()  # a wrong name stops before the scoring
     evaluate.main([worse, "--weights", "0.02", "--batch", "3"])
     evaluate.main([better, "--weights", "0.01", "--batch", "3", "--against", worse])
     assert "difference +6.02" in capsys.readouterr().out

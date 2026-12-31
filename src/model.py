@@ -99,7 +99,7 @@ class Unrolled(nn.Module):
 
     def grow_from(self, state):
         """Weights of a model with fewer passes; the added passes start from its last denoiser."""
-        have = 1 + len({k.split(".")[1] for k in state if k.startswith("later.")})
+        have = passes_of(state)
         if have > 1 + len(self.later):
             raise ValueError(f"the weights have {have} passes, the model only {1 + len(self.later)}")
         last = "first." if have == 1 else f"later.{have - 2}.net."
@@ -138,8 +138,8 @@ def passes_of(state):
     return 1 + len({k.split(".")[1] for k in state if k.startswith("later.")})
 
 
-def load(path, device="cuda"):
+def load(path):
     state = torch.load(path, map_location="cpu", weights_only=True)
     net = Unrolled(passes_of(state))
     net.load_state_dict(state)
-    return net.to(device).eval()
+    return net.cuda().eval()

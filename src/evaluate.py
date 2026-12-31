@@ -42,6 +42,7 @@ def main(argv=None):
         sys.exit(f"fetch gt_{a.split} and obs_{a.split} first")
     if a.images and a.images < len(index):
         index = [index[int(i)] for i in np.linspace(0, len(index) - 1, a.images)]
+    other = read(a.against) if a.against else {}
     predictor, rows = Predictor(a.weights, not a.no_tta), []
     for b in range(0, len(index), a.batch):
         part = index[b : b + a.batch]
@@ -54,7 +55,6 @@ def main(argv=None):
         w.writeheader()
         w.writerows(rows)
     print(f"{len(rows)} {a.split} images" + ("" if gt.complete and obs.complete and not a.images else " (not the whole split)"))
-    other = read(a.against) if a.against else {}
     for k in NAMES:
         v = np.array([r[k] for r in rows])
         line = f"{k:7s} {v.mean():8.4f} +- {v.std():.4f}"

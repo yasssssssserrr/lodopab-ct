@@ -128,6 +128,16 @@ def training_curves():
     return curves
 
 
+def swap(new, folder):
+    """Put the folder `new` in the place of `folder`. An open file stops this on Windows before anything is lost."""
+    old = folder + ".old"
+    shutil.rmtree(old, ignore_errors=True)
+    if os.path.exists(folder):
+        os.rename(folder, old)
+    os.rename(new, folder)
+    shutil.rmtree(old, ignore_errors=True)
+
+
 def main(argv=None, assets=ASSETS):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", action="append", default=[], metavar="LABEL=FILE[,FILE]")
@@ -160,8 +170,7 @@ def main(argv=None, assets=ASSETS):
     shutil.copy(os.path.join(ROOT, "figures", "architecture.png"), os.path.join(HERE, "dist"))
     with open(os.path.join(tmp, "manifest.json"), "w") as f:
         json.dump(manifest, f)
-    shutil.rmtree(assets, ignore_errors=True)
-    os.rename(tmp, assets)
+    swap(tmp, assets)
     size = sum(os.path.getsize(os.path.join(d, n)) for d, _, names in os.walk(assets) for n in names)
     print(f"{len(cases)} cases, {len(methods)} methods, {len(scored)} scored images, {size / 1e6:.0f} MB in {assets}")
 

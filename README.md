@@ -14,7 +14,7 @@ A pipeline for the [LoDoPaB-CT challenge](https://lodopab.grand-challenge.org/):
 2. **Fresh noise at every step.** Training measurements are simulated from the images while training. The network never sees the same noise twice, and the 30 GB of training measurements are not needed.
 3. **Unrolled network** (`src/model.py`). A denoiser (DRUNet, started from its published weights) cleans the filtered backprojection. The result is projected again and compared with the measured photons, and what does not fit goes into the next pass.
 4. **Trained on the score.** The loss is PSNR plus SSIM as the challenge computes them.
-5. **Averaging.** Averaged weights, 8 flips and turns that the scanner geometry allows exactly, and several networks.
+5. **Averaging.** Averaged weights, and 8 flips and turns that the scanner geometry allows exactly. Several networks can be averaged too; the winning submission used one.
 
 Why this way: [ItNet](https://arxiv.org/abs/2206.07050) (36.47 dB) showed that repeated comparison with the measurement helps, and [Selig et al.](https://arxiv.org/abs/2403.03551) (36.43 dB) that a pretrained DRUNet alone gets almost as far. The design combines the two. Pass 1 alone reached 36.65 dB on the challenge set after about 22 epochs of training; Selig et al. trained for 528. What passes 2 to 4 would add was not measured.
 
@@ -70,7 +70,7 @@ Then open http://127.0.0.1:4330. It compares any two methods or the ground truth
 # only the first time
 git clone --depth 1 --branch gh-pages https://github.com/yasssssssserrr/lodopab-ct.git ..\lodopab-site
 
-robocopy viewer\dist ..\lodopab-site /MIR /XD .git /XF .nojekyll
+robocopy viewer\dist ..\lodopab-site /MIR /XD .git assets.tmp assets.old /XF .nojekyll
 git -C ..\lodopab-site add -A
 git -C ..\lodopab-site commit -m "docs: update the website"
 git -C ..\lodopab-site push
