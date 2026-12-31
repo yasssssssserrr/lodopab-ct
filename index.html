@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Compare low-dose CT reconstructions of the LoDoPaB-CT challenge with the ground truth and with the measured photon counts.">
+  <title>LoDoPaB-CT Reconstruction Lab</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..600&amp;display=swap">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="viewer.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#workspace">Skip to the images</a>
+<header class="site-header">
+  <a href="#top" class="brand"><strong>LoDoPaB-CT</strong> Reconstruction Lab</a>
+  <nav aria-label="Main navigation">
+    <a href="#workspace">Images</a>
+    <a href="#measurement">Measurement</a>
+    <a href="#scores">Scores</a>
+    <a href="#training">Training</a>
+    <a href="#model">Model</a>
+    <button type="button" id="help-open">How it works</button>
+  </nav>
+  <button type="button" id="theme" class="icon-button" aria-label="Switch between light and dark">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+  </button>
+</header>
+
+<main class="page" id="top">
+  <h1 class="page-title">Low-dose chest CT, reconstructed from 4096 photons per detector pixel</h1>
+  <p class="lead">Stage 1, the network shown here, was first on the <a href="https://lodopab.grand-challenge.org/evaluation/challenge/leaderboard/">LoDoPaB-CT challenge leaderboard</a> in all four metrics on 31 December 2026, with a PSNR of 36.65 dB. <a href="https://github.com/yasssssssserrr/lodopab-ct">Code on GitHub</a></p>
+  <p id="problem" class="problem" role="alert" hidden></p>
+
+  <div class="workspace" id="workspace" tabindex="-1">
+    <aside class="controls-panel" aria-label="Image settings">
+      <section class="control-section">
+        <div class="section-heading"><h2 class="control-title">Image</h2></div>
+        <div class="segmented" id="split" role="group" aria-label="Image set"></div>
+        <div class="cases" id="cases" role="group" aria-label="Images"></div>
+      </section>
+      <section class="control-section">
+        <div class="section-heading"><h2 class="control-title">Method</h2></div>
+        <div class="method-list" id="methods" role="group" aria-label="Method"></div>
+        <label class="field-row range-label" for="reference">Compare with</label>
+        <select class="select-input" id="reference"></select>
+      </section>
+      <section class="control-section">
+        <div class="section-heading"><h2 class="control-title">Window</h2></div>
+        <div class="preset-chips first" id="presets" role="group" aria-label="Window presets"></div>
+        <div class="field-row"><div class="range-label"><label for="level">Centre</label><output id="level-out"></output></div><input type="range" id="level" min="-1000" max="1500" step="10"></div>
+        <div class="field-row"><div class="range-label"><label for="width">Width</label><output id="width-out"></output></div><input type="range" id="width" min="50" max="4000" step="10"></div>
+      </section>
+    </aside>
+
+    <section class="stage-column" aria-label="Reconstruction">
+      <div class="stage-bar">
+        <div class="segmented" id="mode" role="group" aria-label="Comparison"></div>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <output id="zoom-value">1×</output>
+          <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        </div>
+      </div>
+      <div class="stage" id="stage-box">
+        <canvas id="stage" tabindex="0" role="img" aria-label="Reconstruction. Arrow keys move the marked pixel, plus and minus zoom."></canvas>
+        <span class="stage-label left" id="label-left"></span>
+        <span class="stage-label right" id="label-right"></span>
+      </div>
+      <div class="under-stage">
+        <div class="stage-range" id="wipe-row"><label for="wipe">Divider</label><input type="range" id="wipe" min="0" max="100" value="50"></div>
+        <div class="stage-range" id="range-row" hidden><label for="range">Colour range</label><input type="range" id="range" min="20" max="400" step="10" value="150"><output id="range-out"></output></div>
+        <p class="readout" id="readout" aria-live="off"></p>
+      </div>
+      <dl class="metric-row" id="metrics"></dl>
+      <figure class="chart" id="profile-figure">
+        <figcaption><h3 id="profile-title">Values along the marked row</h3><div class="legend" id="profile-legend"></div></figcaption>
+        <svg id="profile" role="img" aria-labelledby="profile-title"></svg>
+      </figure>
+    </section>
+  </div>
+
+  <section class="page-section" id="measurement" aria-labelledby="measurement-title">
+    <div class="offset-head">
+      <h2 id="measurement-title">Measurement</h2>
+      <p>Each column is one of 1000 directions around the patient, each row one of 513 detector pixels. Point at the image to see where that spot was measured. Point here to see the X-ray in the image.</p>
+    </div>
+    <div class="sino-bar">
+      <div class="segmented" id="sino-mode" role="group" aria-label="Measurement view"></div>
+      <p class="readout" id="sino-readout"></p>
+    </div>
+    <canvas id="sino" width="1000" height="513" tabindex="0" role="img" aria-label="Sinogram. Arrow keys move the marked X-ray."></canvas>
+    <p class="note sino-note" id="sino-note"></p>
+  </section>
+
+  <section class="page-section" id="scores" aria-labelledby="scores-title">
+    <div class="offset-head">
+      <h2 id="scores-title">Scores</h2>
+      <p id="scores-intro"></p>
+    </div>
+    <div class="table-scroll"><table class="scores" id="score-table"></table></div>
+    <figure class="chart">
+      <figcaption><h3 id="strip-title">PSNR of every image</h3><span class="readout">Orange: the image open above. Line: the mean.</span></figcaption>
+      <svg id="strip" role="img" aria-labelledby="strip-title"></svg>
+    </figure>
+  </section>
+
+  <section class="page-section" id="training" aria-labelledby="training-title">
+    <div class="offset-head">
+      <h2 id="training-title">Training</h2>
+      <p id="training-text"></p>
+    </div>
+    <div id="training-charts"></div>
+  </section>
+
+  <section class="page-section" id="model" aria-labelledby="model-title">
+    <div class="offset-head">
+      <h2 id="model-title">Model</h2>
+      <p>The winning network is pass 1 alone: a denoiser that gets the filtered backprojection and a map of its expected noise. Passes 2 to 4 are built and tested but were not trained.</p>
+    </div>
+    <a class="figure-link" href="architecture.png" aria-label="Open the architecture figure in full size"><img src="architecture.png" width="2388" height="1654" loading="lazy" alt="Architecture in three panels: the unrolled reconstruction with four passes, one later pass in detail, and the DRUNet denoiser."></a>
+  </section>
+</main>
+<footer class="page site-footer">
+  <p>Data: <a href="https://doi.org/10.5281/zenodo.3384092">LoDoPaB-CT</a> and its <a href="https://doi.org/10.5281/zenodo.3874937">challenge set</a> (Leuschner et al.), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shown here as reconstructions, differences and stored values. The network started from the published weights of <a href="https://github.com/cszn/KAIR">DRUNet</a> (MIT).</p>
+  <p>Research on a public benchmark. Not a medical device, and not for diagnosis.</p>
+</footer>
+
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+
+<dialog class="info-modal" id="help" aria-labelledby="help-title">
+  <div class="modal-head"><h2 id="help-title">How it works</h2>
+    <button type="button" class="icon-button" id="help-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="modal-body">
+    <h3>First image</h3>
+    <p>Filtered backprojection turns the photon counts into an image with strong, streaky noise. The counts also tell how strong the noise is at every pixel, and the network gets that map too.</p>
+    <h3>The network</h3>
+    <p>A denoising network cleans the first image in one pass. It learned from 35,820 images, with new simulated photon noise at every step.</p>
+    <h3>Fit to the measurement</h3>
+    <p>This is the spread of measured minus expected photon counts, relative to photon noise. At 1.00 only noise is left. Above 1 the image contradicts the measurement somewhere. The ground truth itself gives 1.00.</p>
+    <h3>Scores</h3>
+    <p>PSNR and SSIM as the challenge computes them, once with the value range of each ground truth image and once with a range of 1. Images of the challenge set have no public ground truth, so they have no scores here.</p>
+  </div>
+</dialog>
+</body>
+</html>
