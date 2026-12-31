@@ -84,7 +84,7 @@ async function refresh() {
     state.data = { image, other, counts, residual };
     showProblem("");
   } catch (error) {
-    if (mine === loading) showProblem(`This image could not be loaded (${error.message}). Run python viewer/build_assets.py again and reload the page.`);
+    if (mine === loading) showProblem(`This image could not be loaded (${error.message}). Check your connection and reload the page.`);
     return;
   }
   paintImages();
@@ -540,7 +540,7 @@ async function start() {
     if (!r.ok) throw new Error(r.status);
     state.manifest = await r.json();
   } catch {
-    showProblem("There are no images yet. Run python viewer/build_assets.py, then reload this page.");
+    showProblem("The images could not be loaded. Check your connection and reload the page. In your own copy, build them first (see the README).");
     for (const id of ["workspace", "measurement", "scores", "training"]) $(id).hidden = true;
     return;
   }

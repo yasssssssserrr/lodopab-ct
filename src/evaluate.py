@@ -34,6 +34,8 @@ def main(argv=None):
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--against")
     a = ap.parse_args(argv)
+    if os.path.exists(a.out):
+        sys.exit(f"{a.out} exists: choose another name or delete it")
     gt, obs = Images("gt_" + a.split), Images("obs_" + a.split)
     index = sorted(set(gt.index) & set(obs.index))  # only the organizers' own measurements count here
     if not index:

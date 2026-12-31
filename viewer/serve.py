@@ -23,7 +23,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 
 
 class ReusableTCPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
-    allow_reuse_address = True
+    allow_reuse_address = os.name != "nt"  # on Windows it would let two servers share one port
     daemon_threads = True
 
 

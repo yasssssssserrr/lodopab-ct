@@ -43,7 +43,7 @@ SOURCES = {
 }
 DRUNET_URL = "https://github.com/cszn/KAIR/releases/download/v1.0/drunet_gray.pth"
 DRUNET = os.path.join(DATA, "drunet_gray.pth")
-DRUNET_BYTES = 130569961
+DRUNET_SHA256 = "e27fb29456732c604c8ee3ac3e92ecadd2a7a4e36a8be675e92ebbf93a240de4"
 KEEP_FREE = 5e9  # bytes of disk that a download never uses
 
 
@@ -192,12 +192,11 @@ def fetch_weights():
     os.makedirs(DATA, exist_ok=True)
     with urllib.request.urlopen(DRUNET_URL, timeout=120) as r, open(DRUNET + ".tmp", "wb") as f:
         shutil.copyfileobj(r, f)
-    size = os.path.getsize(DRUNET + ".tmp")
-    if size != DRUNET_BYTES:
-        raise SystemExit(f"drunet_gray.pth has {size} bytes, expected {DRUNET_BYTES}")
+    with open(DRUNET + ".tmp", "rb") as f:
+        found = hashlib.sha256(f.read()).hexdigest()
+    if found != DRUNET_SHA256:
+        raise SystemExit(f"drunet_gray.pth arrived incomplete or changed (sha256 {found}): try again")
     os.replace(DRUNET + ".tmp", DRUNET)
-    with open(DRUNET, "rb") as f:
-        print("drunet_gray.pth sha256", hashlib.sha256(f.read()).hexdigest())
 
 
 class Images:

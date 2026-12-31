@@ -1,7 +1,6 @@
 --extra-index-url https://download.pytorch.org/whl/cu130
 torch==2.14.1+cu130
 numpy
-scipy
 h5py
 scikit-image
 astra-toolbox==2.5.0

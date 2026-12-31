@@ -16,7 +16,7 @@ A pipeline for the [LoDoPaB-CT challenge](https://lodopab.grand-challenge.org/):
 4. **Trained on the score.** The loss is PSNR plus SSIM as the challenge computes them.
 5. **Averaging.** Averaged weights, 8 flips and turns that the scanner geometry allows exactly, and several networks.
 
-Why this way: [ItNet](https://arxiv.org/abs/2206.07050) (36.47 dB) showed that repeated comparison with the measurement helps, and [Selig et al.](https://arxiv.org/abs/2403.03551) (36.43 dB) that a pretrained DRUNet alone gets almost as far. This combines the two. Whether it beats them is open until it is trained: Selig et al. trained for 528 epochs, and the commands below train for about 22 (one pass) and 11 (four passes). First place has 36.60 dB (29 December 2026).
+Why this way: [ItNet](https://arxiv.org/abs/2206.07050) (36.47 dB) showed that repeated comparison with the measurement helps, and [Selig et al.](https://arxiv.org/abs/2403.03551) (36.43 dB) that a pretrained DRUNet alone gets almost as far. The design combines the two. Pass 1 alone reached 36.65 dB on the challenge set after about 22 epochs of training; Selig et al. trained for 528. What passes 2 to 4 would add was not measured.
 
 ## Setup
 
@@ -27,7 +27,7 @@ py -3.10 -m venv .venv
 
 ## Run
 
-Every command goes on where it stopped if you start it again. Training needs `--resume` for that.
+The downloads, training and the submission go on where they stopped if you start them again. Training needs `--resume` for that. Scoring starts from the beginning and never overwrites a file.
 
 ```powershell
 # 1. Data: about 25 GB of traffic, 17 GB on disk
@@ -64,7 +64,17 @@ To train in pieces, add `--minutes 480` and go on later with the same command pl
 .venv\Scripts\python viewer\serve.py
 ```
 
-Then open http://127.0.0.1:4330. It compares any two methods or the ground truth (divider, side by side, difference in HU), shows the measurement and what the image leaves unexplained in it, and links every pixel to its place in the measurement. Without `--model` it shows the methods that need no training. The website is the finished folder `viewer/dist` on the branch `gh-pages`.
+Then open http://127.0.0.1:4330. It compares any two methods or the ground truth (divider, side by side, difference in HU), shows the measurement and what the image leaves unexplained in it, and links every pixel to its place in the measurement. Without `--model` it shows the methods that need no training. The website is a copy of the finished folder `viewer/dist` on the branch `gh-pages`. A push to `main` does not change it. To update it, build the images as above, then:
+
+```powershell
+# only the first time
+git clone --depth 1 --branch gh-pages https://github.com/yasssssssserrr/lodopab-ct.git ..\lodopab-site
+
+robocopy viewer\dist ..\lodopab-site /MIR /XD .git /XF .nojekyll
+git -C ..\lodopab-site add -A
+git -C ..\lodopab-site commit -m "docs: update the website"
+git -C ..\lodopab-site push
+```
 
 ## Tests
 
