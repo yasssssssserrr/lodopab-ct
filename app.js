@@ -75,6 +75,7 @@ function load(folder, name, Type) {
 
 async function refresh() {
   const mine = ++loading, { item, method, reference } = state;
+  state.data = {}; // the old picture must not be drawn again under the new name
   try {
     const [image, other, counts, residual] = await Promise.all([
       load(item.id, method, Uint16Array), load(item.id, reference, Uint16Array),
@@ -159,6 +160,7 @@ function drawMark(c, panel) {
 }
 
 function drawStage() {
+  if (!state.data.image) return;
   $("stage-box").classList.toggle("side", state.mode === "side"); // before measuring: it changes the width
   const canvas = $("stage"), parts = panels(), ratio = window.devicePixelRatio || 1, width = canvas.clientWidth, height = parts[0].size;
   canvas.style.height = `${height}px`;
